@@ -4,7 +4,6 @@ import { toEventMessage } from '@infrastructure/helpers/event-message.js';
 import { TechnicalException } from '@domain/shared/errors.js';
 import type { IEventPublisher } from '@domain/accounts/ports/messaging.js';
 
-
 /**
  * Publisher de eventos de dominio a un bus EventBridge. Esquema versionado en el
  * detail; DetailType estable por tipo de evento. Traduce el fallo tecnico.

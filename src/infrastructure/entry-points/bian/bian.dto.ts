@@ -19,13 +19,7 @@ const BIAN_ACCOUNT_TYPES = [
   'PrivateBankingCurrentAccount',
 ] as const;
 
-const BIAN_ACCOUNT_STATUSES = [
-  'Enabled',
-  'Disabled',
-  'Deleted',
-  'Proforma',
-  'Pending',
-] as const;
+const BIAN_ACCOUNT_STATUSES = ['Enabled', 'Disabled', 'Deleted', 'Proforma', 'Pending'] as const;
 
 /**
  * Propiedades usadas por propiedad de primer nivel. `'string'` indica que el

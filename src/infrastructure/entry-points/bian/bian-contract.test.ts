@@ -15,7 +15,9 @@ const read = (relative: string): string => readFileSync(resolve(CONTRACTS, relat
 const loadYaml = (relative: string): any => parse(read(relative), { uniqueKeys: false });
 
 const sha256 = (relative: string): string =>
-  createHash('sha256').update(readFileSync(resolve(CONTRACTS, relative))).digest('hex');
+  createHash('sha256')
+    .update(readFileSync(resolve(CONTRACTS, relative)))
+    .digest('hex');
 
 const openapi = loadYaml('CurrentAccount.yaml');
 const asyncapi = loadYaml('asyncapi/CurrentAccount.yaml');

@@ -4,7 +4,6 @@ import { toEventMessage } from '@infrastructure/helpers/event-message.js';
 import { TechnicalException } from '@domain/shared/errors.js';
 import type { INotificationPublisher } from '@domain/accounts/ports/messaging.js';
 
-
 /**
  * Publisher de notificaciones fan-out a SNS. Adjunta el esquema versionado como
  * message attribute (MSG-O-004) y traduce el fallo tecnico sin propagarlo crudo.
