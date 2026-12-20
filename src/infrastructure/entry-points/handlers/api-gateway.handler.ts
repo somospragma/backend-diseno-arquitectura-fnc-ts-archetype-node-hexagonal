@@ -7,7 +7,7 @@ import type {
   PatchAccountUseCase,
   DeleteAccountUseCase,
   SearchAccountsUseCase,
-} from '@domain/usecases/account-usecases.js';
+} from '@domain/accounts/usecases/account-usecases.js';
 import {
   createAccountSchema,
   patchAccountSchema,
@@ -15,6 +15,7 @@ import {
 } from '@infrastructure/entry-points/http/account.dto.js';
 import { maskAccount } from '@infrastructure/helpers/masking.js';
 import { ok, noContent, problem, toProblem } from '@infrastructure/entry-points/http/response.js';
+import { parseBody } from '@infrastructure/entry-points/http/request.js';
 
 export interface ApiDeps {
   create: CreateAccountUseCase;
@@ -26,14 +27,6 @@ export interface ApiDeps {
 }
 
 const BASE = '/api/v1/accounts';
-
-function parseBody(event: APIGatewayProxyEvent): unknown {
-  if (!event.body) return {};
-  const raw = event.isBase64Encoded
-    ? Buffer.from(event.body, 'base64').toString('utf8')
-    : event.body;
-  return JSON.parse(raw);
-}
 
 /**
  * Router HTTP puro (testeable) que ejemplifica los metodos: GET (uno/lista),
@@ -53,14 +46,14 @@ export async function routeApiGateway(
       const criteria = searchAccountSchema.parse(parseBody(event));
       const size = Number(event.queryStringParameters?.size ?? 20);
       const result = await deps.search.execute(criteria, size);
-      return ok(result.map(maskAccount));
+      return ok(result.map((account) => maskAccount(account.toSnapshot())));
     }
     if (method === 'GET' && id) {
-      return ok(maskAccount(await deps.get.execute(id)));
+      return ok(maskAccount((await deps.get.execute(id)).toSnapshot()));
     }
     if (method === 'POST' && path === BASE) {
       const dto = createAccountSchema.parse(parseBody(event));
-      return ok(maskAccount(await deps.create.execute(dto)), 201);
+      return ok(maskAccount((await deps.create.execute(dto)).toSnapshot()), 201);
     }
     if (method === 'PUT' && id) {
       const dto = createAccountSchema.parse(parseBody(event));
@@ -71,11 +64,11 @@ export async function routeApiGateway(
         balance: dto.initialBalance,
         status: 'ACTIVE',
       });
-      return ok(maskAccount(updated));
+      return ok(maskAccount(updated.toSnapshot()));
     }
     if (method === 'PATCH' && id) {
       const dto = patchAccountSchema.parse(parseBody(event));
-      return ok(maskAccount(await deps.patch.execute(id, dto)));
+      return ok(maskAccount((await deps.patch.execute(id, dto)).toSnapshot()));
     }
     if (method === 'DELETE' && id) {
       await deps.delete.execute(id);

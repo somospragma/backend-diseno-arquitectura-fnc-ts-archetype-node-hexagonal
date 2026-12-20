@@ -5,9 +5,11 @@ import {
   DeleteCommand,
   QueryCommand,
 } from '@aws-sdk/lib-dynamodb';
-import type { Account, AccountSearchCriteria } from '@domain/model/account.js';
-import { TechnicalException } from '@domain/model/errors.js';
-import type { IAccountRepository } from '@domain/ports/account-repository.js';
+import { Account, type AccountSnapshot } from '@domain/accounts/account/account.js';
+import type { AccountId } from '@domain/accounts/account/account-id.js';
+import type { AccountSearchCriteria } from '@domain/accounts/account-search-criteria.js';
+import { TechnicalException } from '@domain/shared/errors.js';
+import type { IAccountRepository } from '@domain/accounts/ports/account-repository.js';
 
 /**
  * Adapter DynamoDB del repositorio de cuentas. REGLA CLAVE (DAT-O-008): acceso
@@ -23,32 +25,32 @@ export class AccountDynamoRepository implements IAccountRepository {
 
   async save(account: Account): Promise<Account> {
     try {
-      await this.doc.send(new PutCommand({ TableName: this.tableName, Item: account }));
+      await this.doc.send(
+        new PutCommand({ TableName: this.tableName, Item: account.toSnapshot() }),
+      );
       return account;
     } catch (e) {
       throw new TechnicalException('ACC-500-002', 'DynamoDB save failed', e);
     }
   }
 
-  async findById(id: string): Promise<Account | null> {
+  async findById(id: AccountId): Promise<Account | null> {
     try {
-      const res = await this.doc.send(new GetCommand({ TableName: this.tableName, Key: { id } }));
-      return (res.Item as Account) ?? null;
+      const res = await this.doc.send(
+        new GetCommand({ TableName: this.tableName, Key: { id: id.value } }),
+      );
+      return res.Item ? Account.restore(res.Item as AccountSnapshot) : null;
     } catch (e) {
       throw new TechnicalException('ACC-500-002', 'DynamoDB get failed', e);
     }
   }
 
-  async deleteById(id: string): Promise<void> {
+  async deleteById(id: AccountId): Promise<void> {
     try {
-      await this.doc.send(new DeleteCommand({ TableName: this.tableName, Key: { id } }));
+      await this.doc.send(new DeleteCommand({ TableName: this.tableName, Key: { id: id.value } }));
     } catch (e) {
       throw new TechnicalException('ACC-500-002', 'DynamoDB delete failed', e);
     }
-  }
-
-  async existsById(id: string): Promise<boolean> {
-    return (await this.findById(id)) !== null;
   }
 
   async search(criteria: AccountSearchCriteria, limit: number): Promise<Account[]> {
@@ -80,7 +82,8 @@ export class AccountDynamoRepository implements IAccountRepository {
           Limit: limit,
         }),
       );
-      return ((res.Items as Account[]) ?? []).slice(0, limit);
+      const items = (res.Items as AccountSnapshot[] | undefined) ?? [];
+      return items.slice(0, limit).map((item) => Account.restore(item));
     } catch (e) {
       throw new TechnicalException('ACC-500-002', 'DynamoDB query failed', e);
     }

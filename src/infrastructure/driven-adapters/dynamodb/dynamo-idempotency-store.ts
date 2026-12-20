@@ -1,5 +1,5 @@
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
-import type { IIdempotencyStore } from '@domain/ports/messaging.js';
+import type { IIdempotencyStore } from '@domain/accounts/ports/messaging.js';
 
 /**
  * Store de idempotencia sobre DynamoDB (SRV-O-002). markIfFirst hace un PutItem

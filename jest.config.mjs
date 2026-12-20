@@ -30,7 +30,7 @@ export default {
     '!src/**/*.test.ts',
     '!src/**/index.ts',
     '!src/application/composition/**',
-    '!src/domain/model/**',
+    '!src/test-support/**',
     '!src/**/*.dto.ts',
   ],
   coverageThreshold: {

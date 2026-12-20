@@ -3,8 +3,9 @@ import {
   DomainException,
   BusinessException,
   TechnicalException,
-  AccountNotFoundException,
-} from '@domain/model/errors.js';
+  ValidationException,
+} from '@domain/shared/errors.js';
+import { AccountNotFoundException } from '@domain/accounts/errors.js';
 
 describe('response helpers', () => {
   it('ok incluye headers de seguridad y serializa el body', () => {
@@ -67,6 +68,11 @@ describe('toProblem', () => {
     expect(JSON.parse(res.body).code).toBe('ACC-400-050');
   });
 
+  it('ValidationException de dominio -> 400 con su codigo', () => {
+    const res = toProblem(new ValidationException('Invalid email address'));
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.body).code).toBe('ACC-400-002');
+  });
   it('error desconocido -> 500 generico', () => {
     const res = toProblem(new Error('boom'));
     expect(res.statusCode).toBe(500);

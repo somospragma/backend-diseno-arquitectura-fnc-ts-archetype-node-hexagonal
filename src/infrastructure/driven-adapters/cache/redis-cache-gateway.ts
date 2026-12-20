@@ -1,4 +1,4 @@
-import type { ICacheGateway } from '@domain/ports/cache.js';
+import type { ICacheGateway } from '@domain/accounts/ports/cache.js';
 import { logger } from '@infrastructure/helpers/observability.js';
 
 /**

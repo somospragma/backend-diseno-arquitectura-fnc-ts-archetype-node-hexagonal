@@ -1,6 +1,6 @@
 /**
- * Jerarquia de errores de dominio. Los handlers los traducen a estados HTTP /
- * respuestas (RFC 7807-like). El dominio nunca conoce codigos HTTP.
+ * Jerarquia de errores de dominio (shared kernel). Los handlers los traducen a
+ * estados HTTP / respuestas (RFC 7807-like). El dominio nunca conoce codigos HTTP.
  */
 export abstract class DomainException extends Error {
   abstract readonly code: string;
@@ -30,8 +30,18 @@ export class TechnicalException extends DomainException {
   }
 }
 
-export class AccountNotFoundException extends BusinessException {
-  constructor(id: string) {
-    super('ACC-404-001', `Account not found: ${id}`);
+/** Codigo del catalogo para invariantes de dominio / value objects invalidos. */
+export const VALIDATION_ERROR_CODE = 'ACC-400-002';
+
+/**
+ * Violacion de una invariante al construir un value object o un agregado.
+ * Se traduce a 400 (es una DomainException que no es Business ni Technical).
+ * El mensaje NUNCA debe incluir datos sensibles (PII) del valor rechazado.
+ */
+export class ValidationException extends DomainException {
+  readonly code: string;
+  constructor(message: string, code: string = VALIDATION_ERROR_CODE) {
+    super(message);
+    this.code = code;
   }
 }

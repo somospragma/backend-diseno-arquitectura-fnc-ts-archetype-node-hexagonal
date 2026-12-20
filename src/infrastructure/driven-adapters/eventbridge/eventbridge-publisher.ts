@@ -1,9 +1,9 @@
 import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
-import type { AccountEvent } from '@domain/model/account.js';
-import { TechnicalException } from '@domain/model/errors.js';
-import type { IEventPublisher } from '@domain/ports/messaging.js';
+import type { DomainEvent } from '@domain/shared/domain-event.js';
+import { toEventMessage } from '@infrastructure/helpers/event-message.js';
+import { TechnicalException } from '@domain/shared/errors.js';
+import type { IEventPublisher } from '@domain/accounts/ports/messaging.js';
 
-const SCHEMA_VERSION = '1';
 
 /**
  * Publisher de eventos de dominio a un bus EventBridge. Esquema versionado en el
@@ -16,7 +16,7 @@ export class EventBridgePublisher implements IEventPublisher {
     private readonly source = 'pragma.accounts',
   ) {}
 
-  async publish(event: AccountEvent): Promise<void> {
+  async publish(event: DomainEvent): Promise<void> {
     try {
       const res = await this.client.send(
         new PutEventsCommand({
@@ -25,7 +25,7 @@ export class EventBridgePublisher implements IEventPublisher {
               EventBusName: this.busName,
               Source: this.source,
               DetailType: event.type,
-              Detail: JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...event }),
+              Detail: JSON.stringify(toEventMessage(event)),
             },
           ],
         }),

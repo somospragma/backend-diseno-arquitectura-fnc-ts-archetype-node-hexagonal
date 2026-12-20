@@ -1,6 +1,6 @@
 import type { SQSEvent, SQSRecord } from 'aws-lambda';
 import { processSqsBatch } from './sqs.handler.js';
-import type { IIdempotencyStore } from '@domain/ports/messaging.js';
+import type { IIdempotencyStore } from '@domain/accounts/ports/messaging.js';
 
 function rec(id: string, body = '{}'): SQSRecord {
   return { messageId: id, body } as unknown as SQSRecord;

@@ -1,7 +1,7 @@
 import type { SNSEvent, SNSEventRecord, EventBridgeEvent } from 'aws-lambda';
 import { processSnsEvent } from './sns.handler.js';
 import { processEventBridge } from './eventbridge.handler.js';
-import type { IIdempotencyStore } from '@domain/ports/messaging.js';
+import type { IIdempotencyStore } from '@domain/accounts/ports/messaging.js';
 
 function inMemoryStore(): IIdempotencyStore {
   const seen = new Set<string>();

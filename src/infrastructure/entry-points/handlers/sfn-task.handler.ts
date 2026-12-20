@@ -1,6 +1,6 @@
 import { container } from '@application/composition/container.js';
-import type { IIdempotencyStore } from '@domain/ports/messaging.js';
-import type { GetAccountUseCase } from '@domain/usecases/account-usecases.js';
+import type { IIdempotencyStore } from '@domain/accounts/ports/messaging.js';
+import type { GetAccountUseCase } from '@domain/accounts/usecases/account-usecases.js';
 import { maskAccount } from '@infrastructure/helpers/masking.js';
 import { logger } from '@infrastructure/helpers/observability.js';
 
@@ -52,8 +52,8 @@ export async function processSfnTask(input: SfnTaskInput, deps: SfnDeps): Promis
     });
   }
   const account = await deps.get.execute(input.accountId);
-  logger.info('task de workflow procesada', { account: maskAccount(account) });
-  return { accountId: account.id, status: account.status, processed: isFirst };
+  logger.info('task de workflow procesada', { account: maskAccount(account.toSnapshot()) });
+  return { accountId: account.id.value, status: account.status, processed: isFirst };
 }
 
 /** Entry-point Lambda invocado por un estado Task del ASL. */

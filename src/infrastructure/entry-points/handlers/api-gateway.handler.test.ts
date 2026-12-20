@@ -1,24 +1,23 @@
 import type { APIGatewayProxyEvent } from 'aws-lambda';
 import { routeApiGateway, type ApiDeps } from './api-gateway.handler.js';
-import { AccountNotFoundException } from '@domain/model/errors.js';
-import type { Account } from '@domain/model/account.js';
-
-const acc = (id = 'acc-1'): Account => ({
-  id,
-  holderName: 'Jane',
-  email: 'jane@example.com',
-  accountType: 'SAVINGS',
-  balance: 10,
-  status: 'ACTIVE',
-  createdAt: '2026-01-01T00:00:00.000Z',
-});
-
+import { AccountNotFoundException } from '@domain/accounts/errors.js';
+import { Account } from '@domain/accounts/account/account.js';
+const acc = (id = 'acc-1', status: 'ACTIVE' | 'FROZEN' = 'ACTIVE'): Account =>
+  Account.restore({
+    id,
+    holderName: 'Jane',
+    email: 'jane@example.com',
+    accountType: 'SAVINGS',
+    balance: 10,
+    status,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  });
 function deps(overrides: Partial<Record<keyof ApiDeps, unknown>> = {}): ApiDeps {
   return {
     create: { execute: jest.fn(async () => acc()) },
     get: { execute: jest.fn(async () => acc()) },
     update: { execute: jest.fn(async () => acc()) },
-    patch: { execute: jest.fn(async () => ({ ...acc(), status: 'FROZEN' })) },
+    patch: { execute: jest.fn(async () => acc('acc-1', 'FROZEN')) },
     delete: { execute: jest.fn(async () => undefined) },
     search: { execute: jest.fn(async () => [acc()]) },
     ...overrides,

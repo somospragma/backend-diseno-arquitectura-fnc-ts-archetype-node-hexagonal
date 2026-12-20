@@ -13,7 +13,7 @@ import {
   PatchAccountUseCase,
   DeleteAccountUseCase,
   SearchAccountsUseCase,
-} from '@domain/usecases/account-usecases.js';
+} from '@domain/accounts/usecases/account-usecases.js';
 
 /**
  * Composition root (wiring). Se construye UNA vez a nivel de modulo y se reutiliza
@@ -48,11 +48,11 @@ export const container = {
   notificationPublisher,
   eventPublisher,
   useCases: {
-    create: new CreateAccountUseCase(repository),
+    create: new CreateAccountUseCase(repository, eventPublisher),
     get: new GetAccountUseCase(repository),
-    update: new UpdateAccountUseCase(repository),
-    patch: new PatchAccountUseCase(repository),
-    delete: new DeleteAccountUseCase(repository),
+    update: new UpdateAccountUseCase(repository, eventPublisher),
+    patch: new PatchAccountUseCase(repository, eventPublisher),
+    delete: new DeleteAccountUseCase(repository, eventPublisher),
     search: new SearchAccountsUseCase(repository),
   },
 };
