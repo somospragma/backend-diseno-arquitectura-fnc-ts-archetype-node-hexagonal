@@ -1,6 +1,6 @@
 import type { SNSEvent, SNSEventRecord } from 'aws-lambda';
 import { container } from '@application/composition/container.js';
-import type { IIdempotencyStore } from '@domain/ports/messaging.js';
+import type { IIdempotencyStore } from '@domain/accounts/ports/messaging.js';
 import { logger } from '@infrastructure/helpers/observability.js';
 
 const DEDUPE_TTL_SECONDS = 6 * 60 * 60;

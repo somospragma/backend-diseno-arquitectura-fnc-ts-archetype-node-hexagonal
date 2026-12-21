@@ -1,8 +1,8 @@
 import { mockClient } from 'aws-sdk-client-mock';
 import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
 import { EventBridgePublisher } from './eventbridge-publisher.js';
-import { TechnicalException } from '@domain/model/errors.js';
-import type { AccountEvent } from '@domain/model/account.js';
+import { TechnicalException } from '@domain/shared/errors.js';
+import { AccountUpdated } from '@domain/accounts/account/account-events.js';
 
 const ebMock = mockClient(EventBridgeClient);
 const publisher = new EventBridgePublisher(
@@ -10,12 +10,7 @@ const publisher = new EventBridgePublisher(
   'accounts-bus',
 );
 
-const event: AccountEvent = {
-  accountId: 'acc-1',
-  eventId: 'evt-1',
-  type: 'AccountUpdated',
-  occurredAt: '2026-01-01T00:00:00.000Z',
-};
+const event = new AccountUpdated('acc-1', new Date('2026-01-01T00:00:00.000Z'));
 
 beforeEach(() => ebMock.reset());
 
@@ -26,10 +21,13 @@ describe('EventBridgePublisher', () => {
     const entry = ebMock.commandCalls(PutEventsCommand)[0].args[0].input.Entries?.[0];
     expect(entry?.EventBusName).toBe('accounts-bus');
     expect(entry?.Source).toBe('pragma.accounts');
-    expect(entry?.DetailType).toBe('AccountUpdated');
+    expect(entry?.DetailType).toBe('ACCOUNT_UPDATED');
     expect(JSON.parse(entry?.Detail as string)).toMatchObject({
       schemaVersion: '1',
       accountId: 'acc-1',
+      eventId: event.eventId,
+      type: 'ACCOUNT_UPDATED',
+      occurredAt: '2026-01-01T00:00:00.000Z',
     });
   });
 

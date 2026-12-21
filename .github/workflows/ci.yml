@@ -30,6 +30,9 @@ jobs:
         run: pnpm format:check
       - name: TypeCheck (tsc --noEmit)
         run: pnpm typecheck
+      # Reglas de arquitectura DDD/hexagonal (ARQ-O-017): dependency-cruiser + test de modelo
+      - name: Architecture (dependency-cruiser)
+        run: pnpm lint:arch
       # jest exige cobertura 90% lineas/statements (coverageThreshold en jest.config.mjs)
       - name: Test (jest + coverage gate)
         run: pnpm test
@@ -37,6 +40,21 @@ jobs:
         run: pnpm knip
       - name: Build (esbuild)
         run: pnpm build
+      # Perfil BIAN (opcion A): el script de renombre es idempotente y falla claro si algo no existe
+      - name: BIAN profile (script tests + dry-run)
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          python3 scripts/apply-bian-profile.py --dry-run --check
+      - name: BIAN profile (aplicar sobre copia temporal, compilar y testear)
+        run: |
+          tmp="$(mktemp -d)"
+          rsync -a --exclude node_modules --exclude coverage --exclude dist ./ "$tmp/"
+          python3 scripts/apply-bian-profile.py --target "$tmp"
+          cd "$tmp"
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm lint:arch
+          pnpm test
 
   dependencies:
     name: Dependency audit
@@ -87,7 +105,7 @@ jobs:
           GITLEAKS_VERSION: 8.30.1
           GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         run: |
-          curl -sSfL -o /tmp/gitleaks.tar.gz \
+          curl --proto '=https' --tlsv1.2 -sSfL -o /tmp/gitleaks.tar.gz \
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks

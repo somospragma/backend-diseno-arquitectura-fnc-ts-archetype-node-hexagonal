@@ -1,10 +1,9 @@
 import { processSfnTask, type SfnDeps } from './sfn-task.handler.js';
-import { GetAccountUseCase } from '@domain/usecases/account-usecases.js';
-import type { IAccountRepository } from '@domain/ports/account-repository.js';
-import type { Account } from '@domain/model/account.js';
-import { AccountNotFoundException } from '@domain/model/errors.js';
-
-const ACC: Account = {
+import { GetAccountUseCase } from '@domain/accounts/usecases/account-usecases.js';
+import type { IAccountRepository } from '@domain/accounts/ports/account-repository.js';
+import { Account } from '@domain/accounts/account/account.js';
+import { AccountNotFoundException } from '@domain/accounts/errors.js';
+const ACC = Account.restore({
   id: 'acc-1',
   holderName: 'Jane',
   email: 'j@x.com',
@@ -12,13 +11,11 @@ const ACC: Account = {
   balance: 10,
   status: 'ACTIVE',
   createdAt: '2026-01-01T00:00:00.000Z',
-};
-
+});
 function repoWith(account: Account | null): IAccountRepository {
   return {
     save: jest.fn(),
     findById: jest.fn().mockResolvedValue(account),
-    existsById: jest.fn().mockResolvedValue(account !== null),
     deleteById: jest.fn(),
     search: jest.fn().mockResolvedValue([]),
   };

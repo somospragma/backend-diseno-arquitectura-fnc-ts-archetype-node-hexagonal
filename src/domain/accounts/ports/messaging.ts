@@ -1,13 +1,13 @@
-import type { AccountEvent } from '../model/account.js';
+import type { DomainEvent } from '../../shared/domain-event.js';
 
 /** Puerto para publicar notificaciones fan-out (SNS). */
 export interface INotificationPublisher {
-  notify(event: AccountEvent): Promise<void>;
+  notify(event: DomainEvent): Promise<void>;
 }
 
 /** Puerto para publicar eventos de dominio a un bus (EventBridge). */
 export interface IEventPublisher {
-  publish(event: AccountEvent): Promise<void>;
+  publish(event: DomainEvent): Promise<void>;
 }
 
 /**

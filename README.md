@@ -22,9 +22,10 @@ sobre AWS (API Gateway, SQS, SNS, EventBridge, DynamoDB).
 | `pnpm typecheck` | Chequeo de tipos estricto (`tsc --noEmit`). |
 | `pnpm lint` | ESLint sobre `src/**/*.ts`. |
 | `pnpm format:check` | Verifica formato con Prettier. |
+| `pnpm lint:arch` | Reglas de arquitectura DDD/hexagonal (dependency-cruiser, `.dependency-cruiser.cjs`). |
 | `pnpm test` | Jest + ts-jest (ESM) con gate de cobertura (lines 90 / stmt 90 / func 85 / branch 80). |
 | `pnpm build` | Bundle por handler con esbuild (un `.mjs` liviano por Lambda). |
-| `pnpm check` | `typecheck` + `lint` + `test` (gate integral). |
+| `pnpm check` | `typecheck` + `lint` + `lint:arch` + `test` (gate integral). |
 
 El AWS SDK v3 se marca `external` en el bundle porque el runtime de Lambda lo provee
 (mitigacion de cold start, SRV-BP-006); Powertools si se bundlea.
@@ -34,10 +35,14 @@ El AWS SDK v3 se marca `external` en el bundle porque el runtime de Lambda lo pr
 ```
 src/
   domain/                         # NUCLEO framework-free (sin AWS, sin handlers)
-    model/                        # Account, AccountEvent, AccountStatus, errores de dominio
-    ports/                        # IAccountRepository, IIdempotencyStore, IEventPublisher,
-                                  # INotificationPublisher, ICacheGateway
-    usecases/                     # Create/Get/Update/Patch/Delete/Search (logica de negocio)
+    shared/                       # shared kernel: AggregateRoot, Entity, DomainEvent, errores,
+                                  # CurrencyCode, MonetaryAmount, Iban, Bic
+    accounts/                     # bounded context Accounts
+      account/                    #  - agregado Account, value objects (AccountId, EmailAddress, Money),
+                                  #    AccountStatus y eventos (AccountOpened/Updated/Deleted)
+      ports/                      #  - IAccountRepository, IIdempotencyStore, IEventPublisher,
+                                  #    INotificationPublisher, ICacheGateway, IBalanceStatementGateway
+      usecases/                   #  - Create/Get/Update/Patch/Delete/Search
   infrastructure/
     entry-points/
       handlers/                   # Handlers serverless (adaptadores de entrada por evento)
@@ -45,6 +50,7 @@ src/
         sqs.handler.ts            #  - SQS (partial batch failure + idempotencia)
         sns.handler.ts            #  - SNS (fan-out)
         eventbridge.handler.ts    #  - EventBridge (bus de eventos)
+      bian/                       # [perfil opcional] handler BIAN v14 (4 rutas del CR)
       http/                       # response.ts (Problem Details + headers seguridad), account.dto.ts (zod)
     driven-adapters/              # Adaptadores de salida (implementan los ports)
       dynamodb/                   #  - Repositorio (Query, NUNCA Scan) + store de idempotencia
@@ -52,6 +58,7 @@ src/
       eventbridge/                #  - Publisher de eventos
       cache/                      #  - Redis (TTL obligatorio + degradacion)
       rds/                        #  - Pool consciente de Lambda (max=1, fuera del handler)
+      iso20022/                   #  - [perfil opcional] camt.053.001.13 (defecto) / .08
     helpers/                      # masking (PII), observability (Powertools logger/metrics/tracer)
   application/
     composition/                  # container.ts (composition root; wiring a nivel de modulo)
@@ -61,6 +68,36 @@ Regla de dependencia hacia adentro: `domain/` no importa nada de `infrastructure
 `application/` ni AWS. Los handlers exportan una funcion core testeable
 (`routeApiGateway`, `processSqsBatch`, `processSnsEvent`, `processEventBridge`) y un
 `handler` que la cablea con el `container`.
+
+## Modelo de dominio (DDD)
+Un micro = un bounded context. Mapa contexto -> agregado -> operaciones:
+
+| Contexto | Agregado raiz | Operaciones (caso de uso) | Evento (`type` estable) |
+|---|---|---|---|
+| `accounts` | `Account` | `Account.open` (Create) | `AccountOpened` (`ACCOUNT_CREATED`) |
+| | | `replace` (Update, PUT) / `apply` (Patch) | `AccountUpdated` (`ACCOUNT_UPDATED`) |
+| | | `delete` (Delete) | `AccountDeleted` (`ACCOUNT_DELETED`) |
+| | | Get / Search (lectura) | n/a |
+
+- El agregado tiene constructor privado, fabricas `open`/`restore`, sin setters; las invariantes
+  viven dentro (value objects `AccountId`, `EmailAddress`, `Money`, `AccountStatus`).
+- Los casos de uso guardan y despues publican `account.pullEvents()` (brecha MSG-BP-005: sin outbox,
+  ver `docs/adr/0001-ddd-tactico.md`).
+- Reglas verificadas en CI: `pnpm lint:arch` (dependencias) y `src/domain/architecture.test.ts` (modelo).
+- Terminos en `docs/glosario.md`.
+
+## Perfiles opcionales
+Modulos aislados y borrables (detalle y pasos en `docs/profiles.md`):
+
+- **BIAN v14** (SD `CurrentAccount`, CR `CurrentAccountFacility`): `src/infrastructure/entry-points/bian/`,
+  contratos fijados en `contracts/bian/`, test de contrato (checksum, rutas, propiedades, canales).
+  `scripts/apply-bian-profile.py` renombra el dominio a los nombres BIAN. Ver `docs/bian.md`.
+- **ISO 20022** (camt.053.001.13 saliente por defecto; .08 soportada para clientes CBPR+):
+  `src/infrastructure/driven-adapters/iso20022/`. Version con `ISO20022_CAMT053_VERSION` (`13` por
+  defecto o `08`; otro valor falla al arranque). Los XSD oficiales estan versionados en
+  `contracts/iso20022/` (sha256 en `SOURCE`) y los tests validan el XML contra ambos con
+  `xmllint-wasm`.
+- Quitar un perfil: borrar sus carpetas/archivos listados en `docs/profiles.md`.
 
 ## Handlers serverless
 
@@ -97,7 +134,8 @@ Regla de dependencia hacia adentro: `domain/` no importa nada de `infrastructure
 - Errores tipo RFC 7807 (`http/response.ts`): `Problem Details` con headers de seguridad
   (CSP, HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy) y sin exponer detalle
   interno en 5xx.
-- Validacion de entrada estricta con zod (`http/account.dto.ts`).
+- Validacion de entrada estricta con zod (`http/account.dto.ts`) e invariantes de dominio
+  (`ValidationException` -> 400, codigo `ACC-400-002`).
 
 ## Nota sobre `/actuator`
 

@@ -1,5 +1,5 @@
 import type { APIGatewayProxyResult } from 'aws-lambda';
-import { BusinessException, DomainException, TechnicalException } from '@domain/model/errors.js';
+import { BusinessException, DomainException, TechnicalException } from '@domain/shared/errors.js';
 
 /** Headers de seguridad en todas las respuestas HTML/JSON (API-O-006 / SEG). */
 const SECURITY_HEADERS: Record<string, string> = {
