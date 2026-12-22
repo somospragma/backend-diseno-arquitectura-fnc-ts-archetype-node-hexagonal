@@ -29,6 +29,7 @@ function deps(seen: Set<string>, account: Account | null = ACC): SfnDeps {
         seen.add(key);
         return true;
       }),
+      isMarked: jest.fn(async (key: string) => seen.has(key)),
     },
     get: new GetAccountUseCase(repoWith(account)),
   };
@@ -56,5 +57,12 @@ describe('processSfnTask', () => {
     await expect(
       processSfnTask({ accountId: 'missing', executionId: 'exec-2' }, deps(new Set(), null)),
     ).rejects.toBeInstanceOf(AccountNotFoundException);
+  });
+  it('un paso fallido no queda registrado: el reintento lo procesa', async () => {
+    const seen = new Set<string>();
+    await expect(
+      processSfnTask({ accountId: 'missing', executionId: 'exec-3' }, deps(seen, null)),
+    ).rejects.toBeInstanceOf(AccountNotFoundException);
+    expect(seen.has('sfn:exec-3:missing')).toBe(false);
   });
 });

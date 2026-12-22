@@ -15,21 +15,21 @@ export interface SqsDeps {
  * - Cada record se procesa aislado: un fallo NO tumba el batch entero.
  * - Los que fallan se reportan en batchItemFailures para que SQS los reintegre
  *   (y a DLQ tras maxReceiveCount). Requiere ReportBatchItemFailures en el ESM.
- * - Dedupe por messageId: reprocesos at-least-once no duplican el efecto.
+ * - Dedupe por messageId: se consulta la clave, se procesa y SOLO tras el exito se
+ *   registra. Si el proceso falla la clave queda libre y el reintento lo procesa.
+ *   El efecto puede repetirse (caida entre procesar y registrar): debe ser idempotente.
  */
 export async function processSqsBatch(event: SQSEvent, deps: SqsDeps): Promise<SQSBatchResponse> {
   const batchItemFailures: { itemIdentifier: string }[] = [];
   for (const record of event.Records) {
     try {
-      const isFirst = await deps.idempotencyStore.markIfFirst(
-        `sqs:${record.messageId}`,
-        DEDUPE_TTL_SECONDS,
-      );
-      if (!isFirst) {
+      const key = `sqs:${record.messageId}`;
+      if (await deps.idempotencyStore.isMarked(key)) {
         logger.info('mensaje SQS duplicado; se ignora', { messageId: record.messageId });
         continue; // ya procesado: exito (no reintentar)
       }
       await deps.process(record);
+      await deps.idempotencyStore.markIfFirst(key, DEDUPE_TTL_SECONDS);
     } catch (err) {
       logger.error('error procesando record SQS; se reintenta (partial batch failure)', {
         messageId: record.messageId,

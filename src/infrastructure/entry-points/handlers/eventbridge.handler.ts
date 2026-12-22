@@ -18,12 +18,14 @@ export interface EventBridgeDeps {
  * reintentos (EB reintenta y manda a DLQ segun la regla).
  */
 export async function processEventBridge(event: AnyEbEvent, deps: EventBridgeDeps): Promise<void> {
-  const isFirst = await deps.idempotencyStore.markIfFirst(`eb:${event.id}`, DEDUPE_TTL_SECONDS);
-  if (!isFirst) {
+  const key = `eb:${event.id}`;
+  if (await deps.idempotencyStore.isMarked(key)) {
     logger.info('evento EventBridge duplicado; se ignora', { id: event.id });
     return;
   }
   await deps.process(event);
+  // Registrar solo tras el exito: si falla, el reintento de EventBridge lo vuelve a procesar.
+  await deps.idempotencyStore.markIfFirst(key, DEDUPE_TTL_SECONDS);
 }
 
 async function defaultProcess(event: AnyEbEvent): Promise<void> {

@@ -1,4 +1,4 @@
-import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import type { IIdempotencyStore } from '@domain/accounts/ports/messaging.js';
 
 /**
@@ -12,6 +12,15 @@ export class DynamoIdempotencyStore implements IIdempotencyStore {
     private readonly doc: DynamoDBDocumentClient,
     private readonly tableName: string,
   ) {}
+
+  /** Lectura consistente: una clave vencida por TTL (aun no borrada) cuenta como no registrada. */
+  async isMarked(key: string): Promise<boolean> {
+    const out = await this.doc.send(
+      new GetCommand({ TableName: this.tableName, Key: { id: key }, ConsistentRead: true }),
+    );
+    const expiresAt = out.Item?.expiresAt;
+    return typeof expiresAt === 'number' && expiresAt > Math.floor(Date.now() / 1000);
+  }
 
   async markIfFirst(key: string, ttlSeconds: number): Promise<boolean> {
     const expiresAt = Math.floor(Date.now() / 1000) + ttlSeconds;

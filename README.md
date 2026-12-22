@@ -118,7 +118,8 @@ Modulos aislados y borrables (detalle y pasos en `docs/profiles.md`):
 ## Alineacion con el framework serverless (SRV-*)
 
 - **SRV-O-002 Idempotencia**: `IIdempotencyStore` + `DynamoIdempotencyStore` (PutItem condicional
-  `attribute_not_exists` con TTL). Handlers SQS/SNS/EventBridge deduplican por id de evento.
+  `attribute_not_exists` con TTL). Handlers SQS/SNS/EventBridge consultan la clave (`isMarked`),
+  procesan y la registran solo tras el exito: un fallo no se confunde con un duplicado.
 - **SRV-O-004 Sin estado en memoria**: el `container` y los clientes AWS se crean a nivel de
   modulo (reutilizados en warm start) pero NO guardan estado de negocio mutable; el estado vive
   en DynamoDB.
