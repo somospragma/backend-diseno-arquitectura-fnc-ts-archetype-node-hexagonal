@@ -29,8 +29,12 @@ describe('DynamoIdempotencyStore', () => {
 
   it('isMarked hace una lectura consistente y es true solo si la clave no vencio', async () => {
     const now = Math.floor(Date.now() / 1000);
-    ddbMock.on(GetCommand, { Key: { id: 'vigente' } }).resolves({ Item: { id: 'vigente', expiresAt: now + 60 } });
-    ddbMock.on(GetCommand, { Key: { id: 'vencida' } }).resolves({ Item: { id: 'vencida', expiresAt: now - 1 } });
+    ddbMock
+      .on(GetCommand, { Key: { id: 'vigente' } })
+      .resolves({ Item: { id: 'vigente', expiresAt: now + 60 } });
+    ddbMock
+      .on(GetCommand, { Key: { id: 'vencida' } })
+      .resolves({ Item: { id: 'vencida', expiresAt: now - 1 } });
     ddbMock.on(GetCommand, { Key: { id: 'nueva' } }).resolves({});
     expect(await store.isMarked('vigente')).toBe(true);
     expect(await store.isMarked('vencida')).toBe(false);

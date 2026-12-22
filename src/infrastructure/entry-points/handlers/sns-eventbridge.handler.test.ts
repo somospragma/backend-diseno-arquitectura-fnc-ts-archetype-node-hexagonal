@@ -44,7 +44,9 @@ describe('processEventBridge', () => {
       .fn<Promise<void>, [EventBridgeEvent<string, unknown>]>()
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValue(undefined);
-    await expect(processEventBridge(ev('e9'), { idempotencyStore: store, process })).rejects.toThrow('boom');
+    await expect(
+      processEventBridge(ev('e9'), { idempotencyStore: store, process }),
+    ).rejects.toThrow('boom');
     expect(store.seen.has('eb:e9')).toBe(false);
     await processEventBridge(ev('e9'), { idempotencyStore: store, process });
     expect(process).toHaveBeenCalledTimes(2);

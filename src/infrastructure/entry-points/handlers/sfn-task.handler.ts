@@ -51,7 +51,9 @@ export async function processSfnTask(input: SfnTaskInput, deps: SfnDeps): Promis
   }
   const account = await deps.get.execute(input.accountId);
   // Registrar solo tras el exito: si el paso falla, el Retry del estado lo vuelve a procesar.
-  const isFirst = alreadyProcessed ? false : await deps.idempotencyStore.markIfFirst(key, DEDUPE_TTL_SECONDS);
+  const isFirst = alreadyProcessed
+    ? false
+    : await deps.idempotencyStore.markIfFirst(key, DEDUPE_TTL_SECONDS);
   logger.info('task de workflow procesada', { account: maskAccount(account.toSnapshot()) });
   return { accountId: account.id.value, status: account.status, processed: isFirst };
 }
