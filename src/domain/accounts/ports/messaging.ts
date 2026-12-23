@@ -11,10 +11,16 @@ export interface IEventPublisher {
 }
 
 /**
- * Puerto de idempotencia (SRV-O-002): markIfFirst devuelve true SOLO la primera
- * vez que se ve la clave; en reprocesos (SQS/EventBridge at-least-once) devuelve
- * false para saltar el efecto. El TTL acota la ventana de deduplicacion.
+ * Puerto de idempotencia (SRV-O-002) para entregas at-least-once (SQS/SNS/EventBridge):
+ * el consumidor consulta isMarked, procesa y solo tras el exito registra con markIfFirst.
+ * El TTL acota la ventana de deduplicacion.
  */
 export interface IIdempotencyStore {
+  /** Registra la clave de forma atomica; true solo la primera vez. Llamar DESPUES del efecto. */
   markIfFirst(key: string, ttlSeconds: number): Promise<boolean>;
+  /**
+   * Consulta si la clave ya esta registrada, SIN registrarla. Los consumidores consultan,
+   * procesan y solo entonces registran: marcar antes hace que un fallo se vea como duplicado.
+   */
+  isMarked(key: string): Promise<boolean>;
 }

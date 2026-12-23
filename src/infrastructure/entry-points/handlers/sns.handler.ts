@@ -18,12 +18,14 @@ export interface SnsDeps {
 export async function processSnsEvent(event: SNSEvent, deps: SnsDeps): Promise<void> {
   for (const record of event.Records) {
     const messageId = record.Sns.MessageId;
-    const isFirst = await deps.idempotencyStore.markIfFirst(`sns:${messageId}`, DEDUPE_TTL_SECONDS);
-    if (!isFirst) {
+    const key = `sns:${messageId}`;
+    if (await deps.idempotencyStore.isMarked(key)) {
       logger.info('notificacion SNS duplicada; se ignora', { messageId });
       continue;
     }
     await deps.process(record);
+    // Registrar solo tras el exito: si falla, el reintento de SNS lo vuelve a procesar.
+    await deps.idempotencyStore.markIfFirst(key, DEDUPE_TTL_SECONDS);
   }
 }
 

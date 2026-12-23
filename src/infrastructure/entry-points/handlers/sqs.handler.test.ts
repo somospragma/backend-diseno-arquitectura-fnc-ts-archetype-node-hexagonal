@@ -8,9 +8,13 @@ function rec(id: string, body = '{}'): SQSRecord {
 function event(...ids: string[]): SQSEvent {
   return { Records: ids.map((i) => rec(i)) } as SQSEvent;
 }
-function inMemoryStore(): IIdempotencyStore {
+function inMemoryStore(): IIdempotencyStore & { seen: Set<string> } {
   const seen = new Set<string>();
-  return { markIfFirst: async (k) => (seen.has(k) ? false : (seen.add(k), true)) };
+  return {
+    seen,
+    markIfFirst: async (k) => (seen.has(k) ? false : (seen.add(k), true)),
+    isMarked: async (k) => seen.has(k),
+  };
 }
 
 describe('processSqsBatch', () => {
@@ -32,6 +36,20 @@ describe('processSqsBatch', () => {
     expect(process).toHaveBeenCalledTimes(1);
   });
 
+  it('un fallo no registra la clave: el reintento vuelve a procesar (no se pierde)', async () => {
+    const store = inMemoryStore();
+    const process = jest
+      .fn<Promise<void>, [SQSRecord]>()
+      .mockRejectedValueOnce(new Error('dependencia caida'))
+      .mockResolvedValue(undefined);
+    const first = await processSqsBatch(event('m1'), { idempotencyStore: store, process });
+    expect(first.batchItemFailures).toEqual([{ itemIdentifier: 'm1' }]);
+    expect(store.seen.has('sqs:m1')).toBe(false);
+    const retry = await processSqsBatch(event('m1'), { idempotencyStore: store, process });
+    expect(retry.batchItemFailures).toHaveLength(0);
+    expect(process).toHaveBeenCalledTimes(2);
+    expect(store.seen.has('sqs:m1')).toBe(true);
+  });
   it('batch todo OK -> sin fallos', async () => {
     const res = await processSqsBatch(event('1', '2'), {
       idempotencyStore: inMemoryStore(),

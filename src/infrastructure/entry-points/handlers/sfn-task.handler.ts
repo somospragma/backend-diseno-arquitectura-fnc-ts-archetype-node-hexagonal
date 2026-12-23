@@ -41,17 +41,19 @@ export interface SfnDeps {
  * reintento o la transicion de fallo.
  */
 export async function processSfnTask(input: SfnTaskInput, deps: SfnDeps): Promise<SfnTaskOutput> {
-  const isFirst = await deps.idempotencyStore.markIfFirst(
-    `sfn:${input.executionId}:${input.accountId}`,
-    DEDUPE_TTL_SECONDS,
-  );
-  if (!isFirst) {
+  const key = `sfn:${input.executionId}:${input.accountId}`;
+  const alreadyProcessed = await deps.idempotencyStore.isMarked(key);
+  if (alreadyProcessed) {
     logger.info('paso de workflow ya procesado; se omite (idempotencia)', {
       executionId: input.executionId,
       accountId: input.accountId,
     });
   }
   const account = await deps.get.execute(input.accountId);
+  // Registrar solo tras el exito: si el paso falla, el Retry del estado lo vuelve a procesar.
+  const isFirst = alreadyProcessed
+    ? false
+    : await deps.idempotencyStore.markIfFirst(key, DEDUPE_TTL_SECONDS);
   logger.info('task de workflow procesada', { account: maskAccount(account.toSnapshot()) });
   return { accountId: account.id.value, status: account.status, processed: isFirst };
 }

@@ -1,6 +1,6 @@
 import { mockClient } from 'aws-sdk-client-mock';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { DynamoIdempotencyStore } from './dynamo-idempotency-store.js';
 
 const ddbMock = mockClient(DynamoDBDocumentClient);
@@ -27,6 +27,20 @@ describe('DynamoIdempotencyStore', () => {
     expect(await store.markIfFirst('k1', 3600)).toBe(false);
   });
 
+  it('isMarked hace una lectura consistente y es true solo si la clave no vencio', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    ddbMock
+      .on(GetCommand, { Key: { id: 'vigente' } })
+      .resolves({ Item: { id: 'vigente', expiresAt: now + 60 } });
+    ddbMock
+      .on(GetCommand, { Key: { id: 'vencida' } })
+      .resolves({ Item: { id: 'vencida', expiresAt: now - 1 } });
+    ddbMock.on(GetCommand, { Key: { id: 'nueva' } }).resolves({});
+    expect(await store.isMarked('vigente')).toBe(true);
+    expect(await store.isMarked('vencida')).toBe(false);
+    expect(await store.isMarked('nueva')).toBe(false);
+    expect(ddbMock.commandCalls(GetCommand)[0].args[0].input.ConsistentRead).toBe(true);
+  });
   it('markIfFirst propaga errores tecnicos no relacionados con la condicion', async () => {
     ddbMock.on(PutCommand).rejects(new Error('ddb down'));
     await expect(store.markIfFirst('k1', 3600)).rejects.toThrow('ddb down');
